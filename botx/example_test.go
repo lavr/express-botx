@@ -117,3 +117,22 @@ func ExampleClient_AddAdmins() {
 	}
 	// Output: already an admin
 }
+
+// Create a permanent invitation without a password as a chat administrator.
+func ExampleClient_CreateChatLink() {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `{"status":"ok","result":{"url":"https://links.example.test/invitation","link_type":"trusts","access_code":null,"link_ttl":null}}`)
+	}))
+	defer srv.Close()
+	c := botx.NewWithToken(srv.URL, "token")
+	link, err := c.CreateChatLink(context.Background(), &botx.CreateChatLinkRequest{ChatID: newChat, Link: botx.ChatLinkOptions{LinkType: "trusts"}})
+	if errors.Is(err, botx.ErrOutcomeUnknown) {
+		fmt.Println("Resolve the outcome manually; do not automatically retry.")
+		return
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(link.URL)
+	// Output: https://links.example.test/invitation
+}

@@ -7,9 +7,13 @@ import (
 )
 
 type (
-	ChatMember        = botx.ChatMember
-	ChatDetails       = botx.ChatDetails
-	CreateChatRequest = botx.CreateChatRequest
+	ChatMember            = botx.ChatMember
+	ChatDetails           = botx.ChatDetails
+	CreateChatRequest     = botx.CreateChatRequest
+	CreateChatLinkRequest = botx.CreateChatLinkRequest
+	ChatLinkOptions       = botx.ChatLinkOptions
+	ChatLink              = botx.ChatLink
+	ChatLinkError         = botx.ChatLinkError
 )
 
 // GetChatInfo returns the full description of a chat via chats/info.
@@ -35,4 +39,10 @@ func (c *Client) RemoveUsers(ctx context.Context, chatID string, huids []string)
 // AddAdmins grants chat admin rights to chat members.
 func (c *Client) AddAdmins(ctx context.Context, chatID string, huids []string) error {
 	return c.api().AddAdmins(ctx, chatID, huids)
+}
+
+// CreateChatLink creates an invitation as a chat administrator. Unknown results
+// must be resolved manually, never automatically retried.
+func (c *Client) CreateChatLink(ctx context.Context, req *CreateChatLinkRequest) (*ChatLink, error) {
+	return c.api().CreateChatLink(ctx, req)
 }

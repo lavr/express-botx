@@ -55,7 +55,7 @@ Upstream-контракт: chat_id и вложенный link с link_type/acces
 | Неверные значения или отмена до отправки | Ошибка preflight, мутации нет | Нет |
 | Получение/обновление токена не удалось | auth/not_created | Нет мутации |
 | Первый явный 401 POST | mutation/not_created | Один после refresh по секрету |
-| Второй 401 или фиксированный токен | mutation/not_created, unauthorized | Нет |
+| Второй 401 или фиксированный токен | auth/not_created, unauthorized | Нет |
 | 403/404 с подтверждённым reason | mutation/not_created, точная безопасная причина | Нет |
 | 403/404 с повреждённым, отсутствующим либо иным reason | mutation/not_created, общий отказ | Нет |
 | 408, redirect, 5xx | mutation/unknown | Нет |

@@ -47,7 +47,7 @@ func checkDefaultConflict(chats map[string]config.ChatConfig, exclude string) er
 func runChats(args []string, deps Deps) error {
 	if len(args) == 0 {
 		printChatsUsage(deps.Stderr)
-		return fmt.Errorf("subcommand required: list, info, create, add-user, remove-user, add-admin")
+		return fmt.Errorf("subcommand required: list, info, create, create-link, add-user, remove-user, add-admin")
 	}
 
 	switch args[0] {
@@ -57,6 +57,8 @@ func runChats(args []string, deps Deps) error {
 		return runChatsInfo(args[1:], deps)
 	case "create":
 		return runChatsCreate(args[1:], deps)
+	case "create-link":
+		return runChatsCreateLink(args[1:], deps)
 	case "add-user":
 		return runChatsMembersAction(chatsAddUserAction, args[1:], deps)
 	case "remove-user":
@@ -1136,6 +1138,7 @@ Commands:
   list         List chats the bot is a member of
   info         Show chat details: creator, members, admins
   create       Create a group chat
+  create-link  Create a chat invitation (bot must be an admin)
   add-user     Add users to a chat
   remove-user  Remove users from a chat
   add-admin    Make chat members admins

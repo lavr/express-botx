@@ -16,7 +16,7 @@
 //
 // # Errors
 //
-// A response that is not a success is an *APIError carrying the HTTP status and
+// Except for CreateChatLink, a failed response is an *APIError carrying the HTTP status and
 // the BotX status and reason, also when its body could not be read in full.
 // Match it with errors.Is against ErrUnauthorized, ErrNotFound, ErrNoPermission,
 // ErrAdminsNotChanged and ErrInvalidResponse. One error can match several:
@@ -32,6 +32,16 @@
 //
 // A failed Send or EditMessage with ErrInvalidResponse may still have been
 // applied by BotX; do not repeat it automatically.
+//
+// CreateChatLink requires chat administrator rights and returns a sanitized
+// *ChatLinkError instead of an *APIError. Inspect Stage (auth or mutation) and
+// Outcome (not_created or unknown). ErrNotFound and ErrNoPermission match only
+// confirmed mutation reasons, never token endpoint errors. ErrOutcomeUnknown
+// means the invitation may already exist: resolve the outcome manually and do
+// not automatically repeat the call. A single refresh/retry is allowed only
+// after an explicit HTTP 401. There is no BotX idempotency or invitation ID.
+// Nil LinkTTL means permanent, nil/empty AccessCode means no password; the
+// returned ChatLink deliberately omits the password.
 //
 // By default the package prints no diagnostic logs, and it offers no logging settings yet.
 //
