@@ -469,3 +469,27 @@ func TestCreateChatLink_InvalidEndpointIsNotAttempted(t *testing.T) {
 		t.Fatalf("err=%v", err)
 	}
 }
+
+func TestCreateChatLink_ConcurrentRefresh(t *testing.T) {
+	f, c := newFake(t, func(w http.ResponseWriter, r *http.Request, token string) {
+		if token == "tok-1" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = io.WriteString(w, inviteBody())
+	})
+	var wg sync.WaitGroup
+	for range 12 {
+		wg.Go(func() {
+			if _, err := c.CreateChatLink(t.Context(), inviteRequest()); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.issued != 2 {
+		t.Fatalf("token requests=%d, want initial auth and one shared refresh", f.issued)
+	}
+}
