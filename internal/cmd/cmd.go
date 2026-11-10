@@ -78,7 +78,7 @@ type Deps struct {
 // Run is the top-level command dispatcher.
 func Run(args []string, deps Deps) error {
 	// Parse -v/-vv/-vvv before dispatching
-	level, args := vlog.ParseVerbosity(args)
+	level, args := parseCommandVerbosity(args)
 	if v := os.Getenv("EXPRESS_BOTX_VERBOSE"); v != "" && level == 0 {
 		if n, err := strconv.Atoi(v); err == nil {
 			level = n

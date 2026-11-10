@@ -38,3 +38,9 @@
 - make lint выполнен: остаются исходные errcheck/staticcheck в существующем коде. golangci-lint run --new-from-rev=f063648 --max-same-issues=0 --max-issues-per-linter=0 — 0 новых замечаний. Посторонние исправления не вносились.
 - openspec validate add-chat-invite-links --strict и git diff --check — успешно.
 - Живые аккаунты, API eXpress, релиз и деплой не использовались.
+
+## PR review
+
+- Ревью по правилам проекта: найденная потеря context cause при чтении 403/404 исправлена и покрыта регрессионными тестами; открытых замечаний нет.
+- Ревью по spec: буквальные пароли -v/-vv/-vvv защищены от общего разбора verbosity; проверены разные позиции verbosity и разделитель --; открытых замечаний нет.
+- После исправлений повторены go build ./..., go vet ./..., go test ./..., race затронутых пакетов, lint diff относительно origin/main и строгая валидация OpenSpec — успешно.

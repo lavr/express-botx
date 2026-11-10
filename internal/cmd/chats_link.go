@@ -5,11 +5,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"strconv"
+	"strings"
 
 	"github.com/lavr/express-botx/botx"
 	"github.com/lavr/express-botx/internal/botapi"
 	"github.com/lavr/express-botx/internal/config"
+	vlog "github.com/lavr/express-botx/internal/log"
 )
 
 type chatLinkResult struct {
@@ -17,26 +20,80 @@ type chatLinkResult struct {
 	*botapi.ChatLink
 }
 
-func runChatsCreateLink(args []string, deps Deps) error {
+type chatLinkFlags struct {
+	config.Flags
+	linkType string
+	password string
+	ttlText  string
+}
+
+func newChatLinkFlagSet(stderr io.Writer) (*flag.FlagSet, *chatLinkFlags) {
 	fs := flag.NewFlagSet("chats create-link", flag.ContinueOnError)
-	fs.SetOutput(deps.Stderr)
-	var flags config.Flags
-	var typ, password, ttlText string
-	globalFlags(fs, &flags)
+	fs.SetOutput(stderr)
+	flags := &chatLinkFlags{}
+	globalFlags(fs, &flags.Flags)
 	fs.StringVar(&flags.ChatID, "chat-id", "", "chat UUID or alias (required)")
-	fs.StringVar(&typ, "link-type", "", "public, corporate, trusts or server (required)")
-	fs.StringVar(&password, "password", "", "optional invitation password (visible in shell history/process arguments)")
-	fs.StringVar(&ttlText, "ttl", "", "positive lifetime in seconds (omitted: permanent)")
+	fs.StringVar(&flags.linkType, "link-type", "", "public, corporate, trusts or server (required)")
+	fs.StringVar(&flags.password, "password", "", "optional invitation password (visible in shell history/process arguments)")
+	fs.StringVar(&flags.ttlText, "ttl", "", "positive lifetime in seconds (omitted: permanent)")
 	fs.Usage = func() {
-		_, _ = fmt.Fprint(deps.Stderr, "Usage: express-botx chats create-link --chat-id <chat> --link-type <type> [options]\n\nCreate an invitation. The bot must be a chat administrator.\nPrints the URL, or JSON with --format json. Each invocation creates a new link.\nIf outcome_unknown is reported, do not retry automatically.\n\nOptions:\n")
+		_, _ = fmt.Fprint(stderr, "Usage: express-botx chats create-link --chat-id <chat> --link-type <type> [options]\n\nCreate an invitation. The bot must be a chat administrator.\nPrints the URL, or JSON with --format json. Each invocation creates a new link.\nIf outcome_unknown is reported, do not retry automatically.\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
+	return fs, flags
+}
+
+// parseCommandVerbosity preserves value operands for chats create-link before
+// applying the legacy verbosity extractor. Reuse actual flag definitions so
+// --password -v is literal, while a separate -v still enables verbose logging.
+// Other commands retain their existing parsing behavior.
+func parseCommandVerbosity(args []string) (int, []string) {
+	var command []int
+	for i, arg := range args {
+		if arg == "-v" || arg == "-vv" || arg == "-vvv" {
+			continue
+		}
+		command = append(command, i)
+		if len(command) == 2 {
+			break
+		}
+	}
+	if len(command) != 2 || args[command[0]] != "chats" || args[command[1]] != "create-link" {
+		return vlog.ParseVerbosity(args)
+	}
+	start := command[1] + 1
+	fs, _ := newChatLinkFlagSet(io.Discard)
+	result := append([]string(nil), args[:start]...)
+	for i := start; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			level, head := vlog.ParseVerbosity(result)
+			return level, append(head, args[i:]...)
+		}
+		f := fs.Lookup(strings.TrimLeft(arg, "-"))
+		if strings.HasPrefix(arg, "-") && !strings.Contains(arg, "=") && f != nil && i+1 < len(args) {
+			b, boolean := f.Value.(interface{ IsBoolFlag() bool })
+			if !boolean || !b.IsBoolFlag() {
+				result = append(result, arg+"="+args[i+1])
+				i++
+				continue
+			}
+		}
+		result = append(result, arg)
+	}
+	return vlog.ParseVerbosity(result)
+}
+
+func runChatsCreateLink(args []string, deps Deps) error {
+	fs, opts := newChatLinkFlagSet(deps.Stderr)
+
 	if err := fs.Parse(reorderArgs(fs, args)); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
 		return err
 	}
+	flags := opts.Flags
 	applyVerboseFlag(flags)
 	if fs.NArg() != 0 {
 		return errors.New("chats create-link: unexpected positional arguments")
@@ -53,7 +110,7 @@ func runChatsCreateLink(args []string, deps Deps) error {
 		}
 	})
 	if ttlSet {
-		n, err := strconv.ParseInt(ttlText, 10, 64)
+		n, err := strconv.ParseInt(opts.ttlText, 10, 64)
 		if err != nil || n <= 0 {
 			return errors.New("--ttl must be a positive integer in seconds")
 		}
@@ -69,9 +126,9 @@ func runChatsCreateLink(args []string, deps Deps) error {
 	if err := cfg.ValidateFormat(); err != nil {
 		return err
 	}
-	req := &botapi.CreateChatLinkRequest{ChatID: cfg.ChatID, Link: botapi.ChatLinkOptions{LinkType: typ, LinkTTL: ttl}}
-	if password != "" {
-		req.Link.AccessCode = &password
+	req := &botapi.CreateChatLinkRequest{ChatID: cfg.ChatID, Link: botapi.ChatLinkOptions{LinkType: opts.linkType, LinkTTL: ttl}}
+	if opts.password != "" {
+		req.Link.AccessCode = &opts.password
 	}
 	if err := req.Validate(); err != nil {
 		return err

@@ -113,10 +113,15 @@ func linkHTTPResponse(code int, body string) *http.Response {
 	return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}
 }
 
-type brokenLinkBody struct{}
+type brokenLinkBody struct{ failure error }
 
-func (brokenLinkBody) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
-func (brokenLinkBody) Close() error             { return nil }
+func (b brokenLinkBody) Read([]byte) (int, error) {
+	if b.failure != nil {
+		return 0, b.failure
+	}
+	return 0, io.ErrUnexpectedEOF
+}
+func (brokenLinkBody) Close() error { return nil }
 
 func TestCreateChatLink_ResponseMatrix(t *testing.T) {
 	for _, tc := range []struct {
@@ -491,5 +496,24 @@ func TestCreateChatLink_ConcurrentRefresh(t *testing.T) {
 	defer f.mu.Unlock()
 	if f.issued != 2 {
 		t.Fatalf("token requests=%d, want initial auth and one shared refresh", f.issued)
+	}
+}
+
+func TestCreateChatLink_RejectionPreservesContext(t *testing.T) {
+	for _, status := range []int{http.StatusForbidden, http.StatusNotFound} {
+		for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
+			t.Run(fmt.Sprintf("%d/%s", status, cause), func(t *testing.T) {
+				hc := &http.Client{Transport: linkRoundTrip(func(*http.Request) (*http.Response, error) {
+					resp := linkHTTPResponse(status, "")
+					resp.Body = brokenLinkBody{failure: cause}
+					return resp, nil
+				})}
+				_, err := NewWithToken("https://bot.test", "token", WithHTTPClient(hc)).CreateChatLink(t.Context(), inviteRequest())
+				var detail *ChatLinkError
+				if !errors.As(err, &detail) || detail.Outcome != "not_created" || detail.StatusCode != status || !errors.Is(err, cause) || detail.TimedOut != (cause == context.DeadlineExceeded) {
+					t.Fatalf("classification: %+v", err)
+				}
+			})
+		}
 	}
 }

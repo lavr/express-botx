@@ -215,7 +215,7 @@ func decodeChatLinkResponse(resp *http.Response, opts ChatLinkOptions) (*ChatLin
 				reason = candidate
 			}
 		}
-		return nil, chatLinkFailure("mutation", "not_created", code, reason, nil)
+		return nil, chatLinkFailure("mutation", "not_created", code, reason, err)
 	}
 	if err != nil || len(body) > maxChatLinkResponse || code < 200 || code > 299 {
 		return nil, chatLinkFailure("mutation", "unknown", code, "", err)

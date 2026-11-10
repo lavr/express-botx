@@ -276,3 +276,93 @@ cache:
 		})
 	}
 }
+
+func TestChatsCreateLink_PasswordIsNotVerbosity(t *testing.T) {
+	for _, password := range []string{"-v", "-vv", "-vvv", "--password", "", "--format=json"} {
+		t.Run("password="+password, func(t *testing.T) {
+			isolateInviteCLI(t)
+			calls := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				var req struct {
+					Link map[string]any `json:"link"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+					t.Error(err)
+				}
+				got, _ := req.Link["access_code"].(string)
+				if got != password {
+					t.Errorf("password changed: got %q, want %q", got, password)
+				}
+				req.Link["url"] = cliInviteURL
+				_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok", "result": req.Link})
+			}))
+			defer srv.Close()
+			cfg := writeTestConfig(t, fmt.Sprintf("bots:\n  admin:\n    host: %s\n    id: %s\n    token: fixed-token\ncache:\n  type: none\n", srv.URL, testFatherID))
+			deps, out, _ := testDeps()
+			args := []string{"chats", "create-link", "--config", cfg, "--chat-id", testChatID, "--link-type", "trusts", "--password", password, "--format=json"}
+			if err := Run(args, deps); err != nil {
+				t.Fatal(err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+				t.Fatalf("not JSON: %s", out.String())
+			}
+			if got["url"] != cliInviteURL || calls != 1 {
+				t.Fatalf("result=%v calls=%d", got, calls)
+			}
+		})
+	}
+}
+
+func TestChatsCreateLink_VerbosityPositions(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		prefix    []string
+		separator bool
+	}{
+		{name: "leading", prefix: []string{"-v", "chats", "create-link"}},
+		{name: "between nouns", prefix: []string{"chats", "-vv", "create-link"}},
+		{name: "after separator is positional", prefix: []string{"chats", "create-link"}, separator: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			isolateInviteCLI(t)
+			calls := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				var req struct {
+					Link map[string]any `json:"link"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+					t.Error(err)
+				}
+				if req.Link["access_code"] != "-vvv" {
+					t.Error("password changed")
+				}
+				req.Link["url"] = cliInviteURL
+				_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok", "result": req.Link})
+			}))
+			defer srv.Close()
+			cfg := writeTestConfig(t, fmt.Sprintf("bots:\n  admin:\n    host: %s\n    id: %s\n    token: fixed-token\ncache:\n  type: none\n", srv.URL, testFatherID))
+			args := append(append([]string(nil), tc.prefix...), "--config", cfg, "--chat-id", testChatID, "--link-type", "trusts", "--password", "-vvv", "--format=json")
+			if tc.separator {
+				args = append(args, "--", "-v")
+			}
+			deps, out, _ := testDeps()
+			err := Run(args, deps)
+			if tc.separator {
+				if err == nil || calls != 0 {
+					t.Fatalf("positionals were accepted: err=%v calls=%d", err, calls)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var result map[string]any
+			if json.Unmarshal(out.Bytes(), &result) != nil || result["url"] != cliInviteURL || calls != 1 {
+				t.Fatalf("wrong output: %s", out.String())
+			}
+		})
+	}
+}
