@@ -174,3 +174,11 @@ func TestGetUserByEmail_StatusError(t *testing.T) {
 		t.Errorf("expected error, got %+v", user)
 	}
 }
+
+func TestCreateChatLink_Delegates(t *testing.T) {
+	c := newStaticServer(t, 200, `{"status":"ok","result":{"url":"https://links.example.test/invite","link_type":"trusts","access_code":null,"link_ttl":null}}`)
+	got, err := c.CreateChatLink(t.Context(), &CreateChatLinkRequest{ChatID: chatsTestID, Link: ChatLinkOptions{LinkType: "trusts"}})
+	if err != nil || got == nil || got.URL != "https://links.example.test/invite" {
+		t.Fatalf("result=%+v err=%v", got, err)
+	}
+}

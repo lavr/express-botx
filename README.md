@@ -157,6 +157,26 @@ express-botx chats info        --config admin.yaml --bot father --chat-id "$CHAT
 
 Подробнее: [docs/commands.md](docs/commands.md#администрирование-чатов)
 
+### Ссылки-приглашения
+
+Бот должен быть администратором чата. Команда печатает созданный URL:
+
+```bash
+# UUID или алиас; бессрочно, без пароля
+express-botx chats create-link --chat-id alerts --link-type trusts
+
+# Необязательные пароль и срок в секундах
+express-botx chats create-link --bot father --chat-id alerts \
+  --link-type corporate --password '1234' --ttl 3600 --format json
+```
+
+Типы: `public`, `corporate`, `trusts`, `server`. Без `--ttl` ссылка бессрочная;
+пароль не попадает в JSON и логи, но может быть виден в shell history/аргументах
+процесса. При `outcome_unknown` ссылка могла быть создана — не повторяйте запрос
+автоматически. Каждый новый запуск может создать новую ссылку.
+
+Подробнее: [параметры и ошибки](docs/commands.md#chats-create-link).
+
 ### Управление конфигурацией
 
 ```bash
